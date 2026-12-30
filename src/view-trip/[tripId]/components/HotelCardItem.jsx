@@ -9,15 +9,14 @@ function HotelCardItem({ hotel }) {
   }, [hotel]);
 
   const GetPlacePhoto = async () => {
-    const data = {
-      textQuery: hotel?.hotelName,
-    };
-    const result = await GetPlaceDetails(data).then((resp) => {
-      if (resp?.data?.places[0]?.photos?.length > 0) {
-        const PhotoUrl = PHOTO_REF_URL.replace('{NAME}', resp.data.places[0].photos[0].name);
-        setPhotoUrl(PhotoUrl);
-      }
-    });
+    try {
+      const data = { textQuery: hotel?.hotelName };
+      const resp = await GetPlaceDetails(data);
+      const photoName = resp?.data?.places?.[0]?.photos?.[0]?.name;
+      if (photoName) setPhotoUrl(PHOTO_REF_URL.replace('{NAME}', photoName));
+    } catch (error) {
+      console.error('Error fetching hotel photo:', error.response?.data || error.message);
+    }
   };
 
   return (
@@ -32,8 +31,9 @@ function HotelCardItem({ hotel }) {
       }
     >
       <img
-        src={photoUrl || '/placeholder.png'}
+        src={photoUrl || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=700&h=500&fit=crop'}
         alt={hotel.hotelName || 'Hotel'}
+        onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=700&h=500&fit=crop'; }}
         className="rounded-lg w-full h-48 object-cover"
       />
       <div className="p-2">

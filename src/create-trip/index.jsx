@@ -1,8 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { AI_PROMPT, SelectBudgetOptions, SelectTravelList } from '@/constants/options';
 import { Input } from '@/components/ui/input';
-import React, { useEffect, useState } from 'react'
-import GooglePlacesAutocomplete from 'react-google-places-autocomplete'
+import React, { useState } from 'react'
 import { toast } from 'sonner';
 import { chatSession } from '@/service/AiModel';
 import {
@@ -22,7 +21,6 @@ import { setDoc, doc } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
 
 function CreateTrip() {
-  const [place, setPlace] = useState();
   const [formData, setFormData] = useState({});
   const [openDialog, setOpenDialog] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -36,53 +34,64 @@ function CreateTrip() {
     })
   }
 
-  useEffect(() => {
-    console.log(formData);
-  }, [formData])
-
   const login = useGoogleLogin({
     onSuccess: (codeResp) => GetUserProfile(codeResp),
     onError: (error) => console.log(error)
   })
 
   const OnGenerateTrip = async () => {
-    const user = localStorage.getItem("user");
+    const storedUser = localStorage.getItem("user");
 
-    if (!user) {
+    if (!storedUser) {
       setOpenDialog(true);
       return;
     }
 
-    if (!formData?.noOfDays || !formData?.location || !formData?.budget || !formData?.traveler) {
-      toast("Please fill all the details")
+    const destination = formData?.location?.label?.trim();
+    const days = Number(formData?.noOfDays);
+
+    if (!destination || !Number.isInteger(days) || days < 1 || days > 30 || !formData?.budget || !formData?.traveler) {
+      toast.error("Please enter a destination, choose 1–30 days, a budget and your travel group.");
       return;
     }
-    setLoading(true);
-    const FINAL_PROMPT = AI_PROMPT
-      .replace("{location}", formData?.location?.label)
-      .replace("{totalDays}", formData?.noOfDays)
-      .replace("{traveler}", formData?.traveler)
-      .replace("{budget}", formData?.budget)
-      .replace("{totalDays}", formData?.noOfDays);
 
-    const result = await chatSession.sendMessage(FINAL_PROMPT);
-    console.log("--", result?.response?.text());
-    setLoading(false);
-    SaveAiTrip(result?.response?.text())
+    setLoading(true);
+    try {
+      const FINAL_PROMPT = AI_PROMPT
+        .replaceAll("{location}", destination)
+        .replaceAll("{totalDays}", String(days))
+        .replaceAll("{traveler}", formData.traveler)
+        .replaceAll("{budget}", formData.budget);
+
+      const result = await chatSession.sendMessage(FINAL_PROMPT);
+      const rawText = result?.response?.text?.();
+      if (!rawText) throw new Error("The AI returned an empty response.");
+
+      const cleanedText = rawText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+      const tripData = JSON.parse(cleanedText);
+      await SaveAiTrip(tripData);
+    } catch (error) {
+      console.error("Trip generation failed:", error);
+      toast.error(error?.message?.includes("API_KEY") || error?.message?.includes("API key")
+        ? "Gemini API key is missing or invalid. Check VITE_GOOGLE_GEMINI_API_KEY."
+        : "Couldn't generate your trip. Check the Gemini API key/model access and try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
-  const SaveAiTrip = async (TripData) => {
-    setLoading(true);
-    const user = JSON.parse(localStorage.getItem('user'));
-    const docID = Date.now().toString()
+  const SaveAiTrip = async (tripData) => {
+    const user = JSON.parse(localStorage.getItem("user") || "null");
+    if (!user?.email) throw new Error("Please sign in again before saving your trip.");
+
+    const docID = Date.now().toString();
     await setDoc(doc(db, "AITrips", docID), {
       userSelection: formData,
-      tripData: JSON.parse(TripData),
-      userEmail: user?.email,
+      tripData,
+      userEmail: user.email,
       id: docID
     });
-    setLoading(false);
-    navigate('/view-trip/' + docID)
+    navigate("/view-trip/" + docID);
   }
 
   const GetUserProfile = (tokenInfo) => {
@@ -112,16 +121,16 @@ function CreateTrip() {
           {/* Destination Input */}
           <div>
             <h2 className='text-xl my-3 font-bold'>What is destination of choice?</h2>
-            <GooglePlacesAutocomplete
-              apiKey={import.meta.env.VITE_GOOGLE_PLACE_API_KEY}
-              selectProps={{
-                place,
-                onChange: (v) => {
-                  setPlace(v);
-                  handleInputChange('location', v);
-                },
-              }}
+            <Input
+              placeholder="Enter a city, region or country (e.g. Ooty, Tamil Nadu)"
+              type="text"
+              value={formData?.location?.label || ""}
+              onChange={(e) => handleInputChange("location", { label: e.target.value })}
+              autoComplete="off"
             />
+            <p className="mt-2 text-sm text-gray-600">
+              Enter the destination manually. This avoids blocking trip creation when Google Places autocomplete is unavailable.
+            </p>
           </div>
   
           {/* Number of Days Input */}

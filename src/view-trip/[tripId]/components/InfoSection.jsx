@@ -11,20 +11,19 @@ function InfoSection({ trip }) {
     },[trip])
 
     const GetPlacePhoto=async()=>{
-        const data={
-            textQuery:trip?.userSelection?.location?.label
+        try {
+            const data = { textQuery: trip?.userSelection?.location?.label };
+            const resp = await GetPlaceDetails(data);
+            const photoName = resp?.data?.places?.[0]?.photos?.[0]?.name;
+            if (photoName) setPhotoUrl(PHOTO_REF_URL.replace('{NAME}', photoName));
+        } catch (error) {
+            console.error('Error fetching destination photo:', error.response?.data || error.message);
         }
-        const result=await GetPlaceDetails(data).then(resp=>{
-            console.log(resp.data.places[0].photos[3].name);
-
-            const PhotoUrl=PHOTO_REF_URL.replace('{NAME}',resp.data.places[0].photos[0].name);
-            setPhotoUrl(PhotoUrl);
-        })
     }
     return (
         <div>
             <img
-                src={photoUrl || "/placeholder.jpg"}className="h-[340px] w-full object-cover rounded-xl"/>
+                src={photoUrl || "https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=1400&h=600&fit=crop"} className="h-[340px] w-full object-cover rounded-xl" alt="Trip destination" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=1400&h=600&fit=crop"; }} />
 
             <div className="flex justify-between items-center">
                 <div className="my-5 flex flex-col gap-2">
