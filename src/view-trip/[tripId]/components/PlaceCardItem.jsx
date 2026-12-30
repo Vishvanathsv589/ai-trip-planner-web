@@ -17,7 +17,6 @@ function PlaceCardItem({ place }) {
       console.log('Fetching photo for:', data);
 
       const result = await GetPlaceDetails(data);
-      console.log('API Response:', result.data);
 
       if (result.data?.places?.length > 0) {
         const placeData = result.data.places[0];
@@ -34,6 +33,7 @@ function PlaceCardItem({ place }) {
       }
     } catch (error) {
       console.error('Error fetching place photo:', error.response?.data || error.message);
+      setPhotoUrl(null);
     }
   };
 
@@ -55,10 +55,10 @@ function PlaceCardItem({ place }) {
         className="hover:scale-105 transition-all bg-black/50 backdrop-blur-md rounded-xl overflow-hidden shadow-lg hover:bg-black/70 cursor-pointer p-3 flex gap-5"
       >
         <img
-          src={photoUrl || '/placeholder.jpg'}
+          src={photoUrl || 'https://images.unsplash.com/photo-1518005020951-eccb494ad742?w=500&h=500&fit=crop'}
           className="w-[130px] h-[130px] rounded-xl object-cover"
           alt={place.placeName || 'Place'}
-          onError={(e) => (e.target.src = '/placeholder.jpg')}
+          onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = 'https://images.unsplash.com/photo-1518005020951-eccb494ad742?w=500&h=500&fit=crop'; }}
         />
         <div>
           <h2 className="font-bold text-lg text-white">
